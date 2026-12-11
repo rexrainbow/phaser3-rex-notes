@@ -2,6 +2,8 @@ import ParseYaml from '../../utils/yaml/ParseYaml.js';
 
 import { Loader as PhaserLoader, Utils as PhaserUtils } from 'phaser';
 const IsPlainObject = PhaserUtils.Objects.IsPlainObject;
+const GetFastValue = PhaserUtils.Objects.GetFastValue;
+const GetValue = PhaserUtils.Objects.GetValue;
 const FILE_POPULATED = PhaserLoader.FILE_POPULATED;
 const FILE_PROCESSING = PhaserLoader.FILE_PROCESSING;
 

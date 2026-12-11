@@ -21,6 +21,15 @@ var StrokePathWebGL = function (drawingContext, submitter, calcMatrix, gameObjec
     var openPath = !shapeData.closePath;
     var isDashed = shapeData.isDashed && !!shapeData.strokePathData && !!shapeData.strokePathMask;
 
+    var miterLimit;
+    if (gameObject.lineJoin === 'round') {
+        miterLimit = 0;
+    } else if (gameObject.lineJoin === 'bevel') {
+        miterLimit = 1;
+    } else {
+        miterLimit = Math.max((gameObject.miterLimit === undefined) ? 10 : gameObject.miterLimit, 1);
+    }
+
     // Helper method
     var RunStrokePath = function (pointPath, pathIsOpen) {
         if (pointPath.length < 2) {
@@ -36,7 +45,9 @@ var StrokePathWebGL = function (drawingContext, submitter, calcMatrix, gameObjec
             calcMatrix,
             strokeTintColor, strokeTintColor, strokeTintColor, strokeTintColor,
             undefined,
-            gameObject.lighting
+            gameObject.lighting,
+            gameObject.hardEdges,
+            miterLimit
         );
     };
 

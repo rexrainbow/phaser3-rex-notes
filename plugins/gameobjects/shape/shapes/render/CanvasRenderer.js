@@ -8,6 +8,9 @@ var CanvasRenderer = function (renderer, src, camera, parentMatrix) {
     var ctx = renderer.currentContext;
 
     if (SetTransform(renderer, ctx, src, camera, parentMatrix)) {
+        ctx.lineJoin = src.lineJoin || 'miter';
+        ctx.miterLimit = Math.max((src.miterLimit === undefined) ? 10 : src.miterLimit, 1);
+
         var dx = src._displayOriginX;
         var dy = src._displayOriginY;
 

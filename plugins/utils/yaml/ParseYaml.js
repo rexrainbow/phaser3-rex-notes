@@ -1,9 +1,9 @@
-import yaml from 'js-yaml';
+import { load as LoadYaml } from 'js-yaml';
 
 var ParseYaml = function (ymlString) {
     var doc;
     try {
-        doc = yaml.load(ymlString);
+        doc = LoadYaml(ymlString);
     } catch (e) {
         console.log(e);
     }

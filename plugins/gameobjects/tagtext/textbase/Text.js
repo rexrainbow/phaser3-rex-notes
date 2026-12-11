@@ -342,6 +342,14 @@ class Text extends TextBase {
         return this;
     }
 
+    setStyle(style) {
+        if (style && style.padding !== undefined) {
+            this.setPadding(style.padding);
+        }
+
+        return super.setStyle(style);
+    }
+
     setText(value) {
         value = GetString(value);
 

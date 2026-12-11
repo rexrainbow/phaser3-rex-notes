@@ -284,16 +284,16 @@ export default class CanvasGameObjectBase extends Phaser.GameObjects.GameObject 
     getBounds<O extends Phaser.Geom.Rectangle>(output?: O): O;
 
     /**
-     * Current mask.
+     * Current Canvas geometry mask, or null when no mask is assigned.
      */
-    mask: Phaser.Display.Masks.BitmapMask | Phaser.Display.Masks.GeometryMask;
+    mask: Phaser.Display.Masks.GeometryMask | null;
     /**
-     * Set the mask.
+     * Set the Canvas geometry mask. WebGL uses Mask filters instead.
      * @param mask - Mask to apply.
      * @returns This instance.
      */
     setMask(
-        mask: Phaser.Display.Masks.BitmapMask | Phaser.Display.Masks.GeometryMask
+        mask: Phaser.Display.Masks.GeometryMask
     ): this;
     /**
      * Clear the current mask.
@@ -301,12 +301,6 @@ export default class CanvasGameObjectBase extends Phaser.GameObjects.GameObject 
      * @returns This instance.
      */
     clearMask(destroyMask?: boolean): this;
-    /**
-     * Create a bitmap mask.
-     * @param renderable - Renderable used to create the mask.
-     * @returns The bitmap mask.
-     */
-    createBitmapMask(renderable?: Phaser.GameObjects.GameObject): Phaser.Display.Masks.BitmapMask;
     /**
      * Create a geometry mask.
      * @param graphics - Graphics used to create the mask.

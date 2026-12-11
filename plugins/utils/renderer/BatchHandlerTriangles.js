@@ -128,7 +128,8 @@ class BatchHandlerTriangles extends BatchHandlerQuad {
                 vertexViewF32[vertexOffset32++] = uv[vertexIndex];
                 vertexViewF32[vertexOffset32++] = uv[vertexIndex + 1];
                 vertexViewF32[vertexOffset32++] = textureDatum;
-                vertexViewF32[vertexOffset32++] = tintMode;
+                // MultiVert reads a packed secondary tint, with the mode in its alpha byte.
+                vertexViewU32[vertexOffset32++] = tintMode << 24;
                 vertexViewU32[vertexOffset32++] = tint;
 
                 if (debugVertices) {
@@ -181,7 +182,10 @@ BatchHandlerTriangles.prototype.defaultConfig = {
                 name: 'inTexDatum'
             },
             {
-                name: 'inTintEffect'
+                name: 'inTintEffect',
+                size: 4,
+                type: 'UNSIGNED_BYTE',
+                normalized: true
             },
             {
                 name: 'inTint',

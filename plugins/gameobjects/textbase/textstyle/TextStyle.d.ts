@@ -142,9 +142,9 @@ interface TextStyle {
     valign?: 'top' | 'center' | 'bottom',
 
     /**
-     * Padding configuration.
+     * Padding on all sides, or a per-side padding configuration.
      */
-    padding?: {
+    padding?: number | {
         /**
          * Left padding.
          */

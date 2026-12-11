@@ -20347,6 +20347,15 @@ void main (void) {
         var openPath = !shapeData.closePath;
         var isDashed = shapeData.isDashed && !!shapeData.strokePathData && !!shapeData.strokePathMask;
 
+        var miterLimit;
+        if (gameObject.lineJoin === 'round') {
+            miterLimit = 0;
+        } else if (gameObject.lineJoin === 'bevel') {
+            miterLimit = 1;
+        } else {
+            miterLimit = Math.max((gameObject.miterLimit === undefined) ? 10 : gameObject.miterLimit, 1);
+        }
+
         // Helper method
         var RunStrokePath = function (pointPath, pathIsOpen) {
             if (pointPath.length < 2) {
@@ -20362,7 +20371,9 @@ void main (void) {
                 calcMatrix,
                 strokeTintColor, strokeTintColor, strokeTintColor, strokeTintColor,
                 undefined,
-                gameObject.lighting
+                gameObject.lighting,
+                gameObject.hardEdges,
+                miterLimit
             );
         };
 
@@ -20620,6 +20631,9 @@ void main (void) {
         var ctx = renderer.currentContext;
 
         if (SetTransform$1(renderer, ctx, src, camera, parentMatrix)) {
+            ctx.lineJoin = src.lineJoin || 'miter';
+            ctx.miterLimit = Math.max((src.miterLimit === undefined) ? 10 : src.miterLimit, 1);
+
             var dx = src._displayOriginX;
             var dy = src._displayOriginY;
 
@@ -21662,6 +21676,9 @@ void main (void) {
         var ctx = renderer.currentContext;
 
         if (SetTransform(renderer, ctx, src, camera, parentMatrix)) {
+            ctx.lineJoin = src.lineJoin || 'miter';
+            ctx.miterLimit = Math.max((src.miterLimit === undefined) ? 10 : src.miterLimit, 1);
+
             var dx = src._displayOriginX;
             var dy = src._displayOriginY;
 
@@ -30553,6 +30570,14 @@ void main (void) {
             }
 
             return this;
+        }
+
+        setStyle(style) {
+            if (style && style.padding !== undefined) {
+                this.setPadding(style.padding);
+            }
+
+            return super.setStyle(style);
         }
 
         setText(value) {

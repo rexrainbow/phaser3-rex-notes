@@ -111,7 +111,9 @@ class Image extends Base {
 
     //  Overrides Game Object method
     addedToScene() {
-        this.scene.sys.updateList.add(this);
+        if (typeof this.preUpdate === 'function') {
+            this.scene.sys.updateList.add(this);
+        }
     }
 
     //  Overrides Game Object method

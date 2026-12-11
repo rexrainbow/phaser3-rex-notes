@@ -141,6 +141,7 @@ var Paste = function (frameName, gameObject) {
             frameSize.height = bounds.height;
 
             texture.capture(gameObject, {
+                transform: 'local',
                 x: bounds.x,
                 y: bounds.y,
                 rotation: rotation,
