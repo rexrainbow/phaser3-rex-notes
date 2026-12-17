@@ -151,7 +151,7 @@ try {
     console.log(JSON.stringify(report, null, 2));
     assert.equal(report.version, '4.3.0');
     assert.deepEqual(report.failures, []);
-    assert.equal(report.passed.length, 28, 'All renderer configurations completed');
+    assert.equal(report.passed.length, report.expected, 'All renderer configurations completed');
 } finally {
     socket?.close();
     if (browser && browser.exitCode === null) {

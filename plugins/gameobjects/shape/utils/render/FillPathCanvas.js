@@ -8,7 +8,7 @@ src: {
     closePath
 }
 */
-var FillPathCanvas = function (ctx, src, dx, dy) {
+var FillPathCanvas = function (ctx, src, dx, dy, gameObject) {
     var path = src.pathData;
     if (!path || (path.length < 4)) {
         return;
@@ -35,8 +35,9 @@ var FillPathCanvas = function (ctx, src, dx, dy) {
         ctx.closePath();
     }
 
-    FillStyleCanvas(ctx, src);
-    ctx.fill();
+    if (FillStyleCanvas(ctx, src, undefined, undefined, dx, dy, gameObject)) {
+        ctx.fill();
+    }
 };
 
 export default FillPathCanvas;

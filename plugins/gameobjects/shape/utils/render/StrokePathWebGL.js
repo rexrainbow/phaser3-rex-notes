@@ -1,4 +1,5 @@
 import { Renderer as PhaserRenderer } from 'phaser';
+import GradientWebGL from './GradientWebGL.js';
 /*
 shapeData: {
     strokeColor,
@@ -15,9 +16,17 @@ var Utils = PhaserRenderer.WebGL.Utils;
 
 var StrokePathWebGL = function (drawingContext, submitter, calcMatrix, gameObject, shapeData, alpha, dx, dy) {
     var strokeTintColor = Utils.getTintAppendFloatAlpha(shapeData.strokeColor, shapeData.strokeAlpha * alpha);
+    var gradient;
+    if (gameObject.strokeGradient) {
+        gradient = GradientWebGL(drawingContext, submitter, gameObject.strokeGradient, alpha, dx, dy, true);
+        if (!gradient) {
+            return;
+        }
+        strokeTintColor = gradient.tint;
+    }
     var strokePath = gameObject.customRenderNodes.StrokePath || gameObject.defaultRenderNodes.StrokePath;
 
-    var lineWidth = shapeData.lineWidth;
+    var lineWidth = (gradient) ? gameObject.lineWidth : shapeData.lineWidth;
     var openPath = !shapeData.closePath;
     var isDashed = shapeData.isDashed && !!shapeData.strokePathData && !!shapeData.strokePathMask;
 
@@ -47,7 +56,8 @@ var StrokePathWebGL = function (drawingContext, submitter, calcMatrix, gameObjec
             undefined,
             gameObject.lighting,
             gameObject.hardEdges,
-            miterLimit
+            miterLimit,
+            (gradient) ? gradient.values : undefined
         );
     };
 

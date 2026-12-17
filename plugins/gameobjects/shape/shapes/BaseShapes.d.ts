@@ -3,6 +3,10 @@ import BaseGeom from './geoms/base/BaseGeom';
 
 /**
  * Base shape container for custom shapes.
+ * Inherited gradient setters use the container's local coordinates and replace
+ * the colors and style alpha of visible geometry with fill/stroke enabled.
+ * Stroke gradients apply their line width to every enabled stroke. Gradients
+ * mark procedural geometry dirty; they do not show hidden or disabled parts.
  */
 export default class BaseShapes extends Phaser.GameObjects.Shape {
     /**
@@ -47,12 +51,15 @@ export default class BaseShapes extends Phaser.GameObjects.Shape {
     isSizeChanged: boolean;
 
     /**
-     * Set fill style.
+     * Set fill style and clear the container's fill gradient.
      * @param color - Fill color.
      * @param alpha - Fill alpha.
      * @returns This instance.
      */
-    setFillStyle(color: number, alpha: number): this;
+    setFillStyle(
+        color?: number,
+        alpha?: number
+    ): this;
     /**
      * Fill color.
      */
@@ -62,13 +69,17 @@ export default class BaseShapes extends Phaser.GameObjects.Shape {
      */
     fillAlpha: number;
     /**
-     * Set stroke style.
+     * Set stroke style and clear the container's stroke gradient.
      * @param lineWidth - Line width.
      * @param color - Stroke color.
      * @param alpha - Stroke alpha.
      * @returns This instance.
      */
-    setStrokeStyle(lineWidth: number, color: number, alpha: number): this;
+    setStrokeStyle(
+        lineWidth?: number,
+        color?: number,
+        alpha?: number
+    ): this;
     /**
      * Line width.
      */

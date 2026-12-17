@@ -1,4 +1,5 @@
 import BaseGeom from '../base/BaseGeom.js';
+import FillPathWebGL from '../../../utils/render/FillPathWebGL.js';
 import StrokePathWebGL from '../../../utils/render/StrokePathWebGL.js';
 import FillStyleCanvas from '../../../utils/render/FillStyleCanvas.js';
 import StrokePathCanvas from '../../../utils/render/StrokePathCanvas.js';
@@ -17,6 +18,7 @@ class Rectangle extends BaseGeom {
         super();
 
         this.pathData = [];
+        this.pathIndexes = [0, 1, 2, 0, 2, 3];
 
         this.isDashed = false;
         this.strokePathData = undefined;
@@ -120,23 +122,27 @@ class Rectangle extends BaseGeom {
 
     webglRender(drawingContext, submitter, calcMatrix, gameObject, alpha, dx, dy) {
         if (this.isFilled) {
-            var fillTintColor = Utils.getTintAppendFloatAlpha(this.fillColor, this.fillAlpha * alpha);
+            if (gameObject.fillGradient) {
+                FillPathWebGL(drawingContext, submitter, calcMatrix, gameObject, this, alpha, dx, dy);
+            } else {
+                var fillTintColor = Utils.getTintAppendFloatAlpha(this.fillColor, this.fillAlpha * alpha);
 
-            var FillRect = gameObject.customRenderNodes.FillRect || gameObject.defaultRenderNodes.FillRect;
+                var FillRect = gameObject.customRenderNodes.FillRect || gameObject.defaultRenderNodes.FillRect;
 
-            FillRect.run(
-                drawingContext,
-                calcMatrix,
-                submitter,
-                -dx + this.x,
-                -dy + this.y,
-                this.width,
-                this.height,
-                fillTintColor,
-                fillTintColor,
-                fillTintColor,
-                fillTintColor
-            );
+                FillRect.run(
+                    drawingContext,
+                    calcMatrix,
+                    submitter,
+                    -dx + this.x,
+                    -dy + this.y,
+                    this.width,
+                    this.height,
+                    fillTintColor,
+                    fillTintColor,
+                    fillTintColor,
+                    fillTintColor
+                );
+            }
         }
 
         if (this.isStroked) {
@@ -144,14 +150,15 @@ class Rectangle extends BaseGeom {
         }
     }
 
-    canvasRender(ctx, dx, dy) {
+    canvasRender(ctx, dx, dy, gameObject) {
         if (this.isFilled) {
-            FillStyleCanvas(ctx, this);
-            ctx.fillRect(-dx, -dy, this.width, this.height);
+            if (FillStyleCanvas(ctx, this, undefined, undefined, dx, dy, gameObject)) {
+                ctx.fillRect(this.x - dx, this.y - dy, this.width, this.height);
+            }
         }
 
         if (this.isStroked) {
-            StrokePathCanvas(ctx, this, dx, dy);
+            StrokePathCanvas(ctx, this, dx, dy, gameObject);
         }
     }
 }

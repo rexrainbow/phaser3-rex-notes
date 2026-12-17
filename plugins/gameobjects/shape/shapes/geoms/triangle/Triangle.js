@@ -132,13 +132,13 @@ class Triangle extends BaseGeom {
         }
     }
 
-    canvasRender(ctx, dx, dy) {
+    canvasRender(ctx, dx, dy, gameObject) {
         if (this.isFilled) {
-            FillPathCanvas(ctx, this, dx, dy);
+            FillPathCanvas(ctx, this, dx, dy, gameObject);
         }
 
         if (this.isStroked) {
-            StrokePathCanvas(ctx, this, dx, dy);
+            StrokePathCanvas(ctx, this, dx, dy, gameObject);
         }
     }
 }

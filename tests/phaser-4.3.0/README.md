@@ -23,8 +23,15 @@ Coverage includes rendered join changes, dashed/transformed strokes,
 hard-edge forwarding, Canvas state isolation, rich-text padding and spacing,
 local FrameManager paste under nested Containers, YAML loading/retries/abort,
 custom callback loaders, polygon filters, and both custom-mesh and Mesh2D
-rendering. The TypeScript consumer checks numeric padding and inherited Shape
-controls with library checking enabled.
+rendering. The TypeScript consumer checks numeric padding, inherited Shape
+controls, and all four gradient setters with library checking enabled.
+
+`shape-gradients.js` compares rex pixels against native Phaser gradient output
+in Canvas and both WebGL modes. It covers the four setters, polygon and compound
+geometry, procedural rebuilds, style transitions, normalized/transparent/hard
+stops, reversed radii, degenerate gradients, dashed paths, origins and parent
+transforms, geometry visibility, palette growth, and mixed draw order. See
+[Shape gradient usage](shape-gradients.md) for the public behavior and examples.
 
 The build check uses the repository's Rollup configuration to generate 21
 affected plugin and template entries in memory. It verifies that Phaser stays
@@ -32,4 +39,3 @@ external and does not overwrite the checked-in `dist` bundles.
 
 This is focused upgrade coverage. It is not a visual review of every plugin,
 a performance benchmark, or a substitute for testing on target mobile GPUs.
-Optional new Shape gradient support is outside this migration.

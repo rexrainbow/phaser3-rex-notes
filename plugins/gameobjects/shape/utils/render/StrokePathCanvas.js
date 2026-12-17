@@ -12,7 +12,7 @@ src: {
     strokePathMask
 }
 */
-var StrokePathCanvas = function (ctx, src, dx, dy) {
+var StrokePathCanvas = function (ctx, src, dx, dy, gameObject) {
     var isDashed = src.isDashed && !!src.strokePathData;
     var path = (!isDashed) ? src.pathData : src.strokePathData;
     if (!path || (path.length < 4)) {
@@ -23,7 +23,9 @@ var StrokePathCanvas = function (ctx, src, dx, dy) {
     var px1 = path[0] - dx;
     var py1 = path[1] - dy;
 
-    LineStyleCanvas(ctx, src);
+    if (!LineStyleCanvas(ctx, src, undefined, undefined, dx, dy, gameObject)) {
+        return;
+    }
     ctx.beginPath();
 
     if (!src.closePath) {

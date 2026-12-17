@@ -11,8 +11,9 @@ import QuadImage from '../../plugins/gameobjects/mesh/quad/image/Image.js';
 import AwaitFile from '../../plugins/loader/awaitloader/AwaitFile.js';
 import YAMLFile from '../../plugins/loader/yamlloader/YAMLFile.js';
 import GetRandom from '../../plugins/utils/array/GetRandom.js';
+import RunShapeGradientTests from './shape-gradients.js';
 
-const report = { version: Phaser.VERSION, passed: [], failures: [] };
+const report = { version: Phaser.VERSION, expected: 28, passed: [], failures: [] };
 const check = (condition, message) => {
     if (!condition) { throw new Error(message); }
 };
@@ -39,6 +40,7 @@ const pixel = (data, x, y) => Array.from(data.slice((y * 320 + x) * 4, (y * 320 
 
 async function runScene(scene, label) {
     const game = scene.game;
+    report.expected += await RunShapeGradientTests(scene, label, { test, check, frame, capture, pixel });
     const webgl = game.renderer.type === Phaser.WEBGL;
     const add = object => scene.add.existing(object);
     const shape = add(new RoundRectangle(scene, 90, 90, 100, 100, 0)).setStrokeStyle(12, 0xffffff);

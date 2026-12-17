@@ -1,4 +1,5 @@
 import { Renderer as PhaserRenderer } from 'phaser';
+import GradientWebGL from './GradientWebGL.js';
 /*
 shapeData: {
     fillColor, 
@@ -14,6 +15,13 @@ var FillPathWebGL = function (drawingContext, submitter, calcMatrix, gameObject,
     // This is very similar to the FillPath RenderNode, but it already
     // has access to the Earcut indexes, so it doesn't need to calculate them.
 
+    var gradient;
+    if (gameObject.fillGradient) {
+        gradient = GradientWebGL(drawingContext, submitter, gameObject.fillGradient, alpha, dx, dy);
+        if (!gradient) {
+            return;
+        }
+    }
     var fillTintColor = Utils.getTintAppendFloatAlpha(shapeData.fillColor, shapeData.fillAlpha * alpha);
 
     var path = shapeData.pathData;
@@ -24,6 +32,7 @@ var FillPathWebGL = function (drawingContext, submitter, calcMatrix, gameObject,
 
     var vertices = Array(length * 2);
     var colors = Array(length);
+    var coords = (gradient) ? Array(length) : null;
 
     var verticesIndex = 0;
     var colorsIndex = 0;
@@ -31,6 +40,12 @@ var FillPathWebGL = function (drawingContext, submitter, calcMatrix, gameObject,
     for (pathIndex = 0; pathIndex < length; pathIndex += 2) {
         pointX = path[pathIndex] - dx;
         pointY = path[pathIndex + 1] - dy;
+
+        if (gradient) {
+            var values = gradient.values;
+            coords[verticesIndex] = values[0] * pointX + values[2] * pointY + values[4];
+            coords[verticesIndex + 1] = values[1] * pointX + values[3] * pointY + values[5];
+        }
 
         // Transform the point.
         x = calcMatrix.getX(pointX, pointY);
@@ -41,13 +56,14 @@ var FillPathWebGL = function (drawingContext, submitter, calcMatrix, gameObject,
         colors[colorsIndex++] = fillTintColor;
     }
 
-    submitter.batch(
-        drawingContext,
-        pathIndexes,
-        vertices,
-        colors,
-        gameObject.lighting
-    );
+    if (gradient) {
+        gradient.node.batchGradient(
+            drawingContext, pathIndexes, vertices, coords,
+            gradient.values[6], gradient.values[7], gradient.tint, gameObject.lighting
+        );
+    } else {
+        submitter.batch(drawingContext, pathIndexes, vertices, colors, gameObject.lighting);
+    }
 };
 
 export default FillPathWebGL;

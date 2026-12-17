@@ -21106,6 +21106,49 @@ class Label extends LabelBase {
     }
 }
 
+const GetTint = Renderer$1.WebGL.Utils.getTintAppendFloatAlpha;
+const FillState = { values: Array(8).fill(0), node: null, tint: 0 };
+const StrokeState = { values: Array(8).fill(0), node: null, tint: 0 };
+
+var GradientWebGL = function (drawingContext, submitter, gradient, alpha, dx, dy, forStroke) {
+    var state = (forStroke) ? StrokeState : FillState;
+    var values = state.values;
+    var x = gradient.x0 - dx;
+    var y = gradient.y0 - dy;
+    var a = gradient.x1 - gradient.x0;
+    var b = gradient.y1 - gradient.y0;
+    var scale = (gradient.radial) ? gradient.r1 - gradient.r0 : a * a + b * b;
+
+    if (!(scale > 0 && scale < Infinity)) {
+        return null;
+    }
+
+    // Match the coordinate format consumed by Phaser 4.3's gradient batch nodes.
+    if (gradient.radial) {
+        values[0] = 1 / scale;
+        values[1] = 0;
+        values[2] = 0;
+        values[3] = 1 / scale;
+        values[4] = -x / scale;
+        values[5] = -y / scale;
+        values[6] = gradient.r0 / scale;
+    } else {
+        values[0] = a / scale;
+        values[1] = 0;
+        values[2] = b / scale;
+        values[3] = 0;
+        values[4] = -(x * a + y * b) / scale;
+        values[5] = 0;
+        values[6] = -1;
+    }
+
+    var node = (submitter.batchGradient) ? submitter : drawingContext.renderer.renderNodes.getNode('BatchHandlerShape');
+    values[7] = node.getGradientRow(drawingContext, gradient.stops);
+    state.node = node;
+    state.tint = GetTint(0xffffff, alpha);
+    return state;
+};
+
 /*
 shapeData: {
     fillColor, 
@@ -21121,6 +21164,13 @@ var FillPathWebGL = function (drawingContext, submitter, calcMatrix, gameObject,
     // This is very similar to the FillPath RenderNode, but it already
     // has access to the Earcut indexes, so it doesn't need to calculate them.
 
+    var gradient;
+    if (gameObject.fillGradient) {
+        gradient = GradientWebGL(drawingContext, submitter, gameObject.fillGradient, alpha, dx, dy);
+        if (!gradient) {
+            return;
+        }
+    }
     var fillTintColor = Utils$2.getTintAppendFloatAlpha(shapeData.fillColor, shapeData.fillAlpha * alpha);
 
     var path = shapeData.pathData;
@@ -21131,6 +21181,7 @@ var FillPathWebGL = function (drawingContext, submitter, calcMatrix, gameObject,
 
     var vertices = Array(length * 2);
     var colors = Array(length);
+    var coords = (gradient) ? Array(length) : null;
 
     var verticesIndex = 0;
     var colorsIndex = 0;
@@ -21138,6 +21189,12 @@ var FillPathWebGL = function (drawingContext, submitter, calcMatrix, gameObject,
     for (pathIndex = 0; pathIndex < length; pathIndex += 2) {
         pointX = path[pathIndex] - dx;
         pointY = path[pathIndex + 1] - dy;
+
+        if (gradient) {
+            var values = gradient.values;
+            coords[verticesIndex] = values[0] * pointX + values[2] * pointY + values[4];
+            coords[verticesIndex + 1] = values[1] * pointX + values[3] * pointY + values[5];
+        }
 
         // Transform the point.
         x = calcMatrix.getX(pointX, pointY);
@@ -21148,13 +21205,14 @@ var FillPathWebGL = function (drawingContext, submitter, calcMatrix, gameObject,
         colors[colorsIndex++] = fillTintColor;
     }
 
-    submitter.batch(
-        drawingContext,
-        pathIndexes,
-        vertices,
-        colors,
-        gameObject.lighting
-    );
+    if (gradient) {
+        gradient.node.batchGradient(
+            drawingContext, pathIndexes, vertices, coords,
+            gradient.values[6], gradient.values[7], gradient.tint, gameObject.lighting
+        );
+    } else {
+        submitter.batch(drawingContext, pathIndexes, vertices, colors, gameObject.lighting);
+    }
 };
 
 /*
@@ -21173,9 +21231,17 @@ var Utils$1 = Renderer$1.WebGL.Utils;
 
 var StrokePathWebGL = function (drawingContext, submitter, calcMatrix, gameObject, shapeData, alpha, dx, dy) {
     var strokeTintColor = Utils$1.getTintAppendFloatAlpha(shapeData.strokeColor, shapeData.strokeAlpha * alpha);
+    var gradient;
+    if (gameObject.strokeGradient) {
+        gradient = GradientWebGL(drawingContext, submitter, gameObject.strokeGradient, alpha, dx, dy, true);
+        if (!gradient) {
+            return;
+        }
+        strokeTintColor = gradient.tint;
+    }
     var strokePath = gameObject.customRenderNodes.StrokePath || gameObject.defaultRenderNodes.StrokePath;
 
-    var lineWidth = shapeData.lineWidth;
+    var lineWidth = (gradient) ? gameObject.lineWidth : shapeData.lineWidth;
     var openPath = !shapeData.closePath;
     var isDashed = shapeData.isDashed && !!shapeData.strokePathData && !!shapeData.strokePathMask;
 
@@ -21205,7 +21271,8 @@ var StrokePathWebGL = function (drawingContext, submitter, calcMatrix, gameObjec
             undefined,
             gameObject.lighting,
             gameObject.hardEdges,
-            miterLimit
+            miterLimit,
+            (gradient) ? gradient.values : undefined
         );
     };
 
@@ -21320,16 +21387,53 @@ var PolygonWebGLRenderer = function (renderer, src, drawingContext, parentMatrix
     }
 };
 
-var FillStyleCanvas = function (ctx, src, altColor, altAlpha)
+var GradientCanvas = function (ctx, gradient, dx, dy) {
+    var radial = gradient.radial;
+    var length = (radial) ? gradient.r1 - gradient.r0 :
+        Math.pow(gradient.x1 - gradient.x0, 2) + Math.pow(gradient.y1 - gradient.y0, 2);
+
+    if (!(length > 0 && length < Infinity)) {
+        return null;
+    }
+
+    var x = gradient.x0 - dx;
+    var y = gradient.y0 - dy;
+    var result;
+    if (radial) {
+        result = ctx.createRadialGradient(x, y, gradient.r0, x, y, gradient.r1);
+    } else {
+        result = ctx.createLinearGradient(x, y, gradient.x1 - dx, gradient.y1 - dy);
+    }
+
+    var stops = gradient.stops;
+    for (var i = 0; i < stops.offsets.length; i++) {
+        var color = stops.colors[i];
+        result.addColorStop(stops.offsets[i],
+            'rgba(' + ((color >>> 16) & 255) + ',' + ((color >>> 8) & 255) + ',' + (color & 255) + ',' + stops.alphas[i] + ')');
+    }
+    return result;
+};
+
+var FillStyleCanvas = function (ctx, src, altColor, altAlpha, dx, dy, gameObject)
 {
-    var fillColor = (altColor) ? altColor : src.fillColor;
-    var fillAlpha = (altAlpha) ? altAlpha : src.fillAlpha;
+    gameObject = gameObject || src;
+    if (gameObject.fillGradient && altColor === undefined) {
+        var gradient = GradientCanvas(ctx, gameObject.fillGradient, dx, dy);
+        if (!gradient) {
+            return false;
+        }
+        ctx.fillStyle = gradient;
+    } else {
+        var fillColor = (altColor) ? altColor : src.fillColor;
+        var fillAlpha = (altAlpha) ? altAlpha : src.fillAlpha;
 
-    var red = ((fillColor & 0xFF0000) >>> 16);
-    var green = ((fillColor & 0xFF00) >>> 8);
-    var blue = (fillColor & 0xFF);
+        var red = ((fillColor & 0xFF0000) >>> 16);
+        var green = ((fillColor & 0x00FF00) >>> 8);
+        var blue = (fillColor & 0x0000FF);
 
-    ctx.fillStyle = 'rgba(' + red + ',' + green + ',' + blue + ',' + fillAlpha + ')';
+        ctx.fillStyle = 'rgba(' + red + ',' + green + ',' + blue + ',' + fillAlpha + ')';
+    }
+    return true;
 };
 
 /*
@@ -21340,7 +21444,7 @@ src: {
     closePath
 }
 */
-var FillPathCanvas = function (ctx, src, dx, dy) {
+var FillPathCanvas = function (ctx, src, dx, dy, gameObject) {
     var path = src.pathData;
     if (!path || (path.length < 4)) {
         return;
@@ -21367,21 +21471,33 @@ var FillPathCanvas = function (ctx, src, dx, dy) {
         ctx.closePath();
     }
 
-    FillStyleCanvas(ctx, src);
-    ctx.fill();
+    if (FillStyleCanvas(ctx, src, undefined, undefined, dx, dy, gameObject)) {
+        ctx.fill();
+    }
 };
 
-var LineStyleCanvas = function (ctx, src, altColor, altAlpha)
+var LineStyleCanvas = function (ctx, src, altColor, altAlpha, dx, dy, gameObject)
 {
-    var strokeColor = (altColor) ? altColor : src.strokeColor;
-    var strokeAlpha = (altAlpha) ? altAlpha : src.strokeAlpha;
+    gameObject = gameObject || src;
+    if (gameObject.strokeGradient && altColor === undefined) {
+        var gradient = GradientCanvas(ctx, gameObject.strokeGradient, dx, dy);
+        if (!gradient || !(gameObject.lineWidth > 0)) {
+            return false;
+        }
+        ctx.strokeStyle = gradient;
+        ctx.lineWidth = gameObject.lineWidth;
+    } else {
+        var strokeColor = (altColor) ? altColor : src.strokeColor;
+        var strokeAlpha = (altAlpha) ? altAlpha : src.strokeAlpha;
 
-    var red = ((strokeColor & 0xFF0000) >>> 16);
-    var green = ((strokeColor & 0xFF00) >>> 8);
-    var blue = (strokeColor & 0xFF);
+        var red = ((strokeColor & 0xFF0000) >>> 16);
+        var green = ((strokeColor & 0xFF00) >>> 8);
+        var blue = (strokeColor & 0xFF);
 
-    ctx.strokeStyle = 'rgba(' + red + ',' + green + ',' + blue + ',' + strokeAlpha + ')';
-    ctx.lineWidth = src.lineWidth;
+        ctx.strokeStyle = 'rgba(' + red + ',' + green + ',' + blue + ',' + strokeAlpha + ')';
+        ctx.lineWidth = src.lineWidth;
+    }
+    return true;
 };
 
 /*
@@ -21396,7 +21512,7 @@ src: {
     strokePathMask
 }
 */
-var StrokePathCanvas = function (ctx, src, dx, dy) {
+var StrokePathCanvas = function (ctx, src, dx, dy, gameObject) {
     var isDashed = src.isDashed && !!src.strokePathData;
     var path = (!isDashed) ? src.pathData : src.strokePathData;
     if (!path || (path.length < 4)) {
@@ -21407,7 +21523,9 @@ var StrokePathCanvas = function (ctx, src, dx, dy) {
     var px1 = path[0] - dx;
     var py1 = path[1] - dy;
 
-    LineStyleCanvas(ctx, src);
+    if (!LineStyleCanvas(ctx, src, undefined, undefined, dx, dy, gameObject)) {
+        return;
+    }
     ctx.beginPath();
 
     if (!src.closePath) {
@@ -21781,9 +21899,9 @@ Object.assign(
     StrokePathConfigMethods,
 );
 
-const Shape$1 = GameObjects.Shape;
+const Shape$2 = GameObjects.Shape;
 
-class PolygnBase extends Shape$1 {
+class PolygnBase extends Shape$2 {
     init() {
         this.isDashed = false;
         this.strokePathData = undefined;
@@ -21798,7 +21916,7 @@ class PolygnBase extends Shape$1 {
 
     set fillColor(value) {
         this._fillColor = value;
-        this.isFilled = (value != null) && (this._fillAlpha > 0);
+        this.isFilled = !!this.fillGradient || ((value != null) && (this._fillAlpha > 0));
     }
 
     get fillAlpha() {
@@ -21807,7 +21925,7 @@ class PolygnBase extends Shape$1 {
 
     set fillAlpha(value) {
         this._fillAlpha = value;
-        this.isFilled = (value > 0) && (this._fillColor != null);
+        this.isFilled = !!this.fillGradient || ((value > 0) && (this._fillColor != null));
     }
 
     // Fully override setFillStyle method
@@ -21816,6 +21934,7 @@ class PolygnBase extends Shape$1 {
             alpha = 1;
         }
 
+        this.fillGradient = null;
         this.fillColor = color;
         this.fillAlpha = alpha;
 
@@ -21828,7 +21947,7 @@ class PolygnBase extends Shape$1 {
 
     set strokeColor(value) {
         this._strokeColor = value;
-        this.isStroked = (value != null) && (this._strokeAlpha > 0) && (this._lineWidth > 0);
+        this.isStroked = (!!this.strokeGradient || ((value != null) && (this._strokeAlpha > 0))) && (this._lineWidth > 0);
     }
 
     get strokeAlpha() {
@@ -21837,7 +21956,7 @@ class PolygnBase extends Shape$1 {
 
     set strokeAlpha(value) {
         this._strokeAlpha = value;
-        this.isStroked = (value > 0) && (this._strokeColor != null) && (this._lineWidth > 0);
+        this.isStroked = (!!this.strokeGradient || ((value > 0) && (this._strokeColor != null))) && (this._lineWidth > 0);
     }
 
     get lineWidth() {
@@ -21846,7 +21965,7 @@ class PolygnBase extends Shape$1 {
 
     set lineWidth(value) {
         this._lineWidth = value;
-        this.isStroked = (value > 0) && (this._strokeColor != null);
+        this.isStroked = (value > 0) && (!!this.strokeGradient || (this._strokeColor != null));
     }
 
     // Fully override setStrokeStyle method
@@ -21855,6 +21974,7 @@ class PolygnBase extends Shape$1 {
             alpha = 1;
         }
 
+        this.strokeGradient = null;
         this.lineWidth = lineWidth;
         this.strokeColor = color;
         this.strokeAlpha = alpha;
@@ -22519,7 +22639,7 @@ var CanvasRenderer$1 = function (renderer, src, camera, parentMatrix) {
         for (var i = 0, cnt = shapes.length; i < cnt; i++) {
             shape = shapes[i];
             if (shape.visible) {
-                shape.canvasRender(ctx, dx, dy);
+                shape.canvasRender(ctx, dx, dy, src);
             }
         }
 
@@ -22532,6 +22652,47 @@ var Render$1 = {
     renderWebGL: WebGLRenderer$1,
     renderCanvas: CanvasRenderer$1
 
+};
+
+const Shape$1 = GameObjects.Shape.prototype;
+
+var PrepareFill = function (gameObject) {
+    // Procedural shapes use these values to enable their constituent geometry.
+    gameObject.setFillStyle((gameObject.fillColor == null) ? 0xffffff : gameObject.fillColor, 1);
+};
+
+var PrepareStroke = function (gameObject, lineWidth) {
+    gameObject.setStrokeStyle(lineWidth, (gameObject.strokeColor == null) ? 0xffffff : gameObject.strokeColor, 1);
+};
+
+var GradientMethods = {
+    setFillLinearGradient(x0, y0, x1, y1, stops) {
+        PrepareFill(this);
+        Shape$1.setFillLinearGradient.call(this, x0, y0, x1, y1, stops);
+        this.dirty = true;
+        return this;
+    },
+
+    setFillRadialGradient(x, y, innerRadius, outerRadius, stops) {
+        PrepareFill(this);
+        Shape$1.setFillRadialGradient.call(this, x, y, innerRadius, outerRadius, stops);
+        this.dirty = true;
+        return this;
+    },
+
+    setStrokeLinearGradient(lineWidth, x0, y0, x1, y1, stops) {
+        PrepareStroke(this, lineWidth);
+        Shape$1.setStrokeLinearGradient.call(this, lineWidth, x0, y0, x1, y1, stops);
+        this.dirty = true;
+        return this;
+    },
+
+    setStrokeRadialGradient(lineWidth, x, y, innerRadius, outerRadius, stops) {
+        PrepareStroke(this, lineWidth);
+        Shape$1.setStrokeRadialGradient.call(this, lineWidth, x, y, innerRadius, outerRadius, stops);
+        this.dirty = true;
+        return this;
+    }
 };
 
 const Shape = GameObjects.Shape;
@@ -22631,9 +22792,11 @@ class BaseShapes extends Shape {
         }
 
         this.dirty = this.dirty ||
+            !!this.fillGradient ||
             (this.fillColor !== color) ||
             (this.fillAlpha !== alpha);
 
+        this.fillGradient = null;
         this._fillColor = color;
         this._fillAlpha = alpha;
 
@@ -22670,10 +22833,12 @@ class BaseShapes extends Shape {
         }
 
         this.dirty = this.dirty ||
+            !!this.strokeGradient ||
             (this.lineWidth !== lineWidth) ||
             (this.strokeColor !== color) ||
             (this.strokeAlpha !== alpha);
 
+        this.strokeGradient = null;
         this._lineWidth = lineWidth;
         this._strokeColor = color;
         this._strokeAlpha = alpha;
@@ -22742,6 +22907,7 @@ class BaseShapes extends Shape {
 
 Object.assign(
     BaseShapes.prototype,
+    GradientMethods,
     Render$1
 );
 
@@ -23028,13 +23194,13 @@ class PathBase extends BaseGeom {
         }
     }
 
-    canvasRender(ctx, dx, dy) {
+    canvasRender(ctx, dx, dy, gameObject) {
         if (this.isFilled) {
-            FillPathCanvas(ctx, this, dx, dy);
+            FillPathCanvas(ctx, this, dx, dy, gameObject);
         }
 
         if (this.isStroked) {
-            StrokePathCanvas(ctx, this, dx, dy);
+            StrokePathCanvas(ctx, this, dx, dy, gameObject);
         }
     }
 }
@@ -23902,6 +24068,7 @@ let Rectangle$1 = class Rectangle extends BaseGeom {
         super();
 
         this.pathData = [];
+        this.pathIndexes = [0, 1, 2, 0, 2, 3];
 
         this.isDashed = false;
         this.strokePathData = undefined;
@@ -24005,23 +24172,27 @@ let Rectangle$1 = class Rectangle extends BaseGeom {
 
     webglRender(drawingContext, submitter, calcMatrix, gameObject, alpha, dx, dy) {
         if (this.isFilled) {
-            var fillTintColor = Utils.getTintAppendFloatAlpha(this.fillColor, this.fillAlpha * alpha);
+            if (gameObject.fillGradient) {
+                FillPathWebGL(drawingContext, submitter, calcMatrix, gameObject, this, alpha, dx, dy);
+            } else {
+                var fillTintColor = Utils.getTintAppendFloatAlpha(this.fillColor, this.fillAlpha * alpha);
 
-            var FillRect = gameObject.customRenderNodes.FillRect || gameObject.defaultRenderNodes.FillRect;
+                var FillRect = gameObject.customRenderNodes.FillRect || gameObject.defaultRenderNodes.FillRect;
 
-            FillRect.run(
-                drawingContext,
-                calcMatrix,
-                submitter,
-                -dx + this.x,
-                -dy + this.y,
-                this.width,
-                this.height,
-                fillTintColor,
-                fillTintColor,
-                fillTintColor,
-                fillTintColor
-            );
+                FillRect.run(
+                    drawingContext,
+                    calcMatrix,
+                    submitter,
+                    -dx + this.x,
+                    -dy + this.y,
+                    this.width,
+                    this.height,
+                    fillTintColor,
+                    fillTintColor,
+                    fillTintColor,
+                    fillTintColor
+                );
+            }
         }
 
         if (this.isStroked) {
@@ -24029,14 +24200,15 @@ let Rectangle$1 = class Rectangle extends BaseGeom {
         }
     }
 
-    canvasRender(ctx, dx, dy) {
+    canvasRender(ctx, dx, dy, gameObject) {
         if (this.isFilled) {
-            FillStyleCanvas(ctx, this);
-            ctx.fillRect(-dx, -dy, this.width, this.height);
+            if (FillStyleCanvas(ctx, this, undefined, undefined, dx, dy, gameObject)) {
+                ctx.fillRect(this.x - dx, this.y - dy, this.width, this.height);
+            }
         }
 
         if (this.isStroked) {
-            StrokePathCanvas(ctx, this, dx, dy);
+            StrokePathCanvas(ctx, this, dx, dy, gameObject);
         }
     }
 };
@@ -24427,13 +24599,13 @@ let Triangle$1 = class Triangle extends BaseGeom {
         }
     }
 
-    canvasRender(ctx, dx, dy) {
+    canvasRender(ctx, dx, dy, gameObject) {
         if (this.isFilled) {
-            FillPathCanvas(ctx, this, dx, dy);
+            FillPathCanvas(ctx, this, dx, dy, gameObject);
         }
 
         if (this.isStroked) {
-            StrokePathCanvas(ctx, this, dx, dy);
+            StrokePathCanvas(ctx, this, dx, dy, gameObject);
         }
     }
 };

@@ -19,7 +19,7 @@ var CanvasRenderer = function (renderer, src, camera, parentMatrix) {
         for (var i = 0, cnt = shapes.length; i < cnt; i++) {
             shape = shapes[i];
             if (shape.visible) {
-                shape.canvasRender(ctx, dx, dy);
+                shape.canvasRender(ctx, dx, dy, src);
             }
         }
 

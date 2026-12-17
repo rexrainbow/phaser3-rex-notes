@@ -19,7 +19,7 @@ class PolygnBase extends Shape {
 
     set fillColor(value) {
         this._fillColor = value;
-        this.isFilled = (value != null) && (this._fillAlpha > 0);
+        this.isFilled = !!this.fillGradient || ((value != null) && (this._fillAlpha > 0));
     }
 
     get fillAlpha() {
@@ -28,7 +28,7 @@ class PolygnBase extends Shape {
 
     set fillAlpha(value) {
         this._fillAlpha = value;
-        this.isFilled = (value > 0) && (this._fillColor != null);
+        this.isFilled = !!this.fillGradient || ((value > 0) && (this._fillColor != null));
     }
 
     // Fully override setFillStyle method
@@ -37,6 +37,7 @@ class PolygnBase extends Shape {
             alpha = 1;
         }
 
+        this.fillGradient = null;
         this.fillColor = color;
         this.fillAlpha = alpha;
 
@@ -49,7 +50,7 @@ class PolygnBase extends Shape {
 
     set strokeColor(value) {
         this._strokeColor = value;
-        this.isStroked = (value != null) && (this._strokeAlpha > 0) && (this._lineWidth > 0);
+        this.isStroked = (!!this.strokeGradient || ((value != null) && (this._strokeAlpha > 0))) && (this._lineWidth > 0);
     }
 
     get strokeAlpha() {
@@ -58,7 +59,7 @@ class PolygnBase extends Shape {
 
     set strokeAlpha(value) {
         this._strokeAlpha = value;
-        this.isStroked = (value > 0) && (this._strokeColor != null) && (this._lineWidth > 0);
+        this.isStroked = (!!this.strokeGradient || ((value > 0) && (this._strokeColor != null))) && (this._lineWidth > 0);
     }
 
     get lineWidth() {
@@ -67,7 +68,7 @@ class PolygnBase extends Shape {
 
     set lineWidth(value) {
         this._lineWidth = value;
-        this.isStroked = (value > 0) && (this._strokeColor != null);
+        this.isStroked = (value > 0) && (!!this.strokeGradient || (this._strokeColor != null));
     }
 
     // Fully override setStrokeStyle method
@@ -76,6 +77,7 @@ class PolygnBase extends Shape {
             alpha = 1;
         }
 
+        this.strokeGradient = null;
         this.lineWidth = lineWidth;
         this.strokeColor = color;
         this.strokeAlpha = alpha;

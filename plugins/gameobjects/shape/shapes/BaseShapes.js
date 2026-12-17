@@ -1,4 +1,5 @@
 import Render from './render/Render.js';
+import GradientMethods from './GradientMethods.js';
 import Clear from '../../../utils/object/Clear.js';
 
 import { GameObjects as PhaserGameObjects, Utils as PhaserUtils } from 'phaser';
@@ -99,9 +100,11 @@ class BaseShapes extends Shape {
         }
 
         this.dirty = this.dirty ||
+            !!this.fillGradient ||
             (this.fillColor !== color) ||
             (this.fillAlpha !== alpha);
 
+        this.fillGradient = null;
         this._fillColor = color;
         this._fillAlpha = alpha;
 
@@ -138,10 +141,12 @@ class BaseShapes extends Shape {
         }
 
         this.dirty = this.dirty ||
+            !!this.strokeGradient ||
             (this.lineWidth !== lineWidth) ||
             (this.strokeColor !== color) ||
             (this.strokeAlpha !== alpha);
 
+        this.strokeGradient = null;
         this._lineWidth = lineWidth;
         this._strokeColor = color;
         this._strokeAlpha = alpha;
@@ -210,6 +215,7 @@ class BaseShapes extends Shape {
 
 Object.assign(
     BaseShapes.prototype,
+    GradientMethods,
     Render
 );
 
