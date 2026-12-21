@@ -1822,8 +1822,9 @@ class Pan extends OnePointerTracer {
                         self.endY = pointer.y;
 
                         var worldXY = GetPointerWorldXY(pointer, self.pointerCamera, true);
-                        self.endWorldX = worldXY.x;
-                        self.endWorldY = worldXY.y;
+                        // Pointer is outside of any camera, keep the last world position
+                        self.endWorldX = (worldXY) ? worldXY.x : self.worldX;
+                        self.endWorldY = (worldXY) ? worldXY.y : self.worldY;
 
                         self.emit('panend', self, self.gameObject, self.lastPointer);
                     }
@@ -1889,8 +1890,10 @@ class Pan extends OnePointerTracer {
                 this.y = pointer.y;
 
                 var worldXY = GetPointerWorldXY(pointer, pointerCamera, true);
-                this.worldX = worldXY.x;
-                this.worldY = worldXY.y;
+                if (worldXY) {
+                    this.worldX = worldXY.x;
+                    this.worldY = worldXY.y;
+                }
 
                 this.emit('pan', this, this.gameObject, this.lastPointer);
                 break;
